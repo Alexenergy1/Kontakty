@@ -1,0 +1,55 @@
+
+name: Python CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check Python syntax
+        run: python -m py_compile main.py
+
+      - name: Test phone validation
+        run: |
+          python - <<'PY'
+          import ast
+          import re
+
+          with open("main.py", encoding="utf-8") as f:
+              source = f.read()
+
+          tree = ast.parse(source)
+          functions = [
+              node for node in tree.body
+              if isinstance(node, ast.FunctionDef)
+              and node.name == "valid_phone"
+          ]
+
+          assert functions, "valid_phone function not found"
+
+          module = ast.Module(body=functions, type_ignores=[])
+          namespace = {"re": re}
+          exec(compile(module, "main.py", "exec"), namespace)
+
+          valid_phone = namespace["valid_phone"]
+
+          assert valid_phone("+380671234567")
+          assert not valid_phone("abc123")
+
+          print("All validation tests passed.")
+          PY
